@@ -28,9 +28,11 @@
     font-family:'Inter', sans-serif;
     color:var(--text-dark);
     background:
+      linear-gradient(180deg, rgba(13,7,22,.82), rgba(13,7,22,.9)),
       radial-gradient(circle at 15% 15%, var(--bg-glow1) 0%, transparent 45%),
       radial-gradient(circle at 90% 85%, var(--bg-glow2) 0%, transparent 42%),
-      var(--bg);
+      url('https://arleta.site/interactivelink/5513/WhatsApp-Image-2026-06-30-at-3.26.35-PM.jpeg') center/cover no-repeat;
+    background-color:var(--bg);
     display:flex;
     align-items:flex-start;
     justify-content:center;
@@ -111,6 +113,9 @@
   }
   .photo-box video, .photo-box img{
     width:100%; height:100%; object-fit:cover; display:block;
+  }
+  .photo-box video, .photo-box img.mirrored{
+    transform:scaleX(-1);
   }
   .face-guide{ position:absolute; inset:0; pointer-events:none; }
   .photo-hint{
@@ -659,12 +664,11 @@ captureBtn.addEventListener('click', () => {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  ctx.translate(w, 0);
-  ctx.scale(-1, 1); // cermin supaya sepadan dengan pratonton
   ctx.drawImage(video, 0, 0, w, h);
   canvas.toBlob((blob) => {
     capturedBlob = blob;
     preview.src = canvas.toDataURL('image/jpeg', 0.92);
+    preview.classList.add('mirrored');
     preview.style.display = 'block';
     video.style.display = 'none';
     faceGuide.style.display = 'none';
@@ -691,6 +695,7 @@ fileInput.addEventListener('change', (e) => {
   const reader = new FileReader();
   reader.onload = (ev) => {
     preview.src = ev.target.result;
+    preview.classList.remove('mirrored');
     preview.style.display = 'block';
   };
   reader.readAsDataURL(file);
@@ -904,11 +909,31 @@ function renderRecords(list){
 
   recordsBody.querySelectorAll('.del-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if(!confirm('Padam rekod ini?')) return;
+      if(!confirm('Padam rekod dan gambar peminat ini?')) return;
       const id = btn.getAttribute('data-id');
+      btn.disabled = true;
+      btn.textContent = 'Memadam...';
+
+      const rowData = allRecords.find(r => r.id === id);
+
+      // 1) Padam gambar dari storage bucket dahulu (jika ada)
+      if(rowData && rowData.gambar_path){
+        const { error: storageError } = await sb
+          .storage
+          .from(BUCKET_NAME)
+          .remove([rowData.gambar_path]);
+        if(storageError){
+          console.warn('Gagal padam gambar dari storage:', storageError.message);
+          // teruskan padam rekod walaupun gambar gagal dipadam, supaya data tidak "tersangkut"
+        }
+      }
+
+      // 2) Padam rekod dalam table
       const { error } = await sb.from(TABLE_NAME).delete().eq('id', id);
       if(error){
         alert('Gagal padam: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Padam';
         return;
       }
       loadRecords();
