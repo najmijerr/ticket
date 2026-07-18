@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QILO CONCERT · BIG STAGE — Pendaftaran Tiket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg:#0d0716;
+    --bg-glow1:#3a1454;
+    --bg-glow2:#0f2a3d;
+    --pink:#ff2e88;
+    --pink-dark:#c31968;
+    --cyan:#29f1e0;
+    --purple:#8b5cf6;
+    --paper:#fff9f0;
+    --text-dark:#1a1420;
+    --muted:#7a7188;
+    --line:#e7ddf5;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    min-height:100vh;
+    font-family:'Inter', sans-serif;
+    color:var(--text-dark);
+    background:
+      radial-gradient(circle at 15% 15%, var(--bg-glow1) 0%, transparent 45%),
+      radial-gradient(circle at 90% 85%, var(--bg-glow2) 0%, transparent 42%),
+      var(--bg);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:40px 16px 90px;
+  }
+  .wrap{ width:100%; max-width:460px; }
+
+  /* ---------- Header / brand ---------- */
+  .brand{ text-align:center; margin-bottom:22px; }
+  .brand .tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--cyan);
+  }
+  .brand h1{
+    font-family:'Archivo Black', sans-serif;
+    font-size:38px;
+    line-height:1;
+    margin:8px 0 6px;
+    color:#fff;
+    letter-spacing:.01em;
+    text-shadow:0 0 22px rgba(255,46,136,.55), 0 0 46px rgba(139,92,246,.35);
+  }
+  .brand .sub{
+    color:#cfc4e6;
+    font-size:13px;
+  }
+  .fan-count{
+    margin-top:10px;
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:#fff;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18);
+    padding:6px 14px;
+    border-radius:20px;
+  }
+  .fan-count b{ color:var(--pink); }
+
+  /* ---------- Card ---------- */
+  .card{
+    position:relative;
+    background:var(--paper);
+    border-radius:20px;
+    padding:26px 24px 24px;
+    box-shadow:0 30px 70px -20px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .card::before{
+    content:'';
+    position:absolute;
+    top:-1px; left:24px; right:24px;
+    height:10px;
+    background:
+      radial-gradient(circle at 10px 0, transparent 9px, var(--paper) 10px) repeat-x;
+    background-size:20px 10px;
+  }
+  label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+    margin-bottom:6px;
+    margin-top:16px;
+  }
+  label:first-of-type{ margin-top:0; }
+
+  /* ---------- Photo capture ---------- */
+  .photo-box{
+    position:relative;
+    width:100%;
+    aspect-ratio:4/5;
+    border-radius:14px;
+    overflow:hidden;
+    background:#150c22;
+  }
+  .photo-box video, .photo-box img{
+    width:100%; height:100%; object-fit:cover; display:block;
+  }
+  .face-guide{ position:absolute; inset:0; pointer-events:none; }
+  .photo-hint{
+    position:absolute;
+    bottom:10px; left:0; right:0;
+    text-align:center;
+    font-size:11px;
+    color:#fff;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.04em;
+    text-shadow:0 1px 4px rgba(0,0,0,.6);
+  }
+  .photo-actions{ display:flex; gap:10px; margin-top:10px; }
+  .btn-photo{
+    flex:1;
+    padding:11px 12px;
+    border-radius:10px;
+    border:none;
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  .btn-photo:active{ transform:scale(.98); }
+  .btn-photo.primary{ background:linear-gradient(90deg, var(--pink), var(--purple)); color:#fff; }
+  .btn-photo.secondary{ background:#eee6fb; color:var(--text-dark); }
+  .btn-photo:disabled{ opacity:.45; cursor:not-allowed; }
+
+  .fallback-upload{
+    display:none;
+    margin-top:10px;
+    text-align:center;
+  }
+  .fallback-upload label{
+    display:inline-block;
+    margin:0;
+    padding:11px 16px;
+    background:#eee6fb;
+    border-radius:9px;
+    cursor:pointer;
+    font-weight:600;
+    color:var(--text-dark);
+    font-size:13px;
+  }
+  .fallback-upload input{ display:none; }
+
+  .success-photo{
+    width:84px; height:84px;
+    border-radius:14px;
+    object-fit:cover;
+    margin:0 auto 10px;
+    display:block;
+    border:3px solid #fff;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);
+  }
+  input[type="text"], input[type="tel"]{
+    width:100%;
+    padding:13px 14px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    background:#fff;
+    font-family:'Inter', sans-serif;
+    font-size:15px;
+    color:var(--text-dark);
+    outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type="text"]:focus, input[type="tel"]:focus{
+    border-color:var(--purple);
+    box-shadow:0 0 0 3px rgba(139,92,246,.15);
+  }
+  .hint{ font-size:11px; color:var(--muted); margin-top:5px; }
+
+  .btn-submit{
+    width:100%;
+    margin-top:22px;
+    padding:15px;
+    border:none;
+    border-radius:12px;
+    background:linear-gradient(90deg, var(--pink), var(--purple));
+    color:#fff;
+    font-family:'Archivo Black', sans-serif;
+    font-size:14px;
+    letter-spacing:.03em;
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  .btn-submit:active{ transform:scale(.98); }
+  .btn-submit:disabled{ opacity:.45; cursor:not-allowed; }
+
+  .msg{
+    margin-top:14px;
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:13px;
+    display:none;
+  }
+  .msg.error{ background:#fde0ea; color:var(--pink-dark); display:block; }
+  .msg.info{ background:#e3f9f5; color:#0e8b7d; display:block; }
+
+  /* ---------- Success ticket ---------- */
+  .success-view{ display:none; text-align:center; }
+  .glow-ring{
+    width:70px; height:70px;
+    margin:0 auto 10px;
+    border-radius:50%;
+    background:conic-gradient(var(--pink), var(--purple), var(--cyan), var(--pink));
+    display:flex; align-items:center; justify-content:center;
+    animation:spin 3s linear infinite;
+  }
+  .glow-ring span{
+    width:58px; height:58px;
+    border-radius:50%;
+    background:var(--paper);
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .success-view h2{
+    font-family:'Archivo Black', sans-serif;
+    font-size:20px;
+    margin:6px 0 2px;
+  }
+  .success-view p.name{ font-size:15px; color:var(--muted); margin:0 0 16px; }
+  .ticket-code-box{
+    background:var(--text-dark);
+    border-radius:12px;
+    padding:16px;
+    margin-top:6px;
+  }
+  .ticket-code-box .lbl{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:#9c8fc7;
+  }
+  .ticket-code-box .code{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:26px;
+    font-weight:600;
+    color:var(--cyan);
+    letter-spacing:.04em;
+    margin-top:4px;
+  }
+  .btn-secondary{
+    margin-top:18px;
+    width:100%;
+    padding:12px;
+    border:1.5px solid var(--line);
+    background:#fff;
+    border-radius:10px;
+    font-weight:600;
+    font-size:13px;
+    color:var(--text-dark);
+    cursor:pointer;
+  }
+
+  footer{
+    text-align:center;
+    margin-top:20px;
+    font-size:11px;
+    color:#8b7fa8;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  /* ---------- Admin trigger (corner) ---------- */
+  .admin-fab{
+    position:fixed;
+    bottom:18px; right:18px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.22);
+    color:#e9e2f7;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    padding:9px 14px;
+    border-radius:20px;
+    cursor:pointer;
+    backdrop-filter:blur(6px);
+  }
+  .admin-fab:hover{ background:rgba(255,255,255,.16); }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    display:none;
+    position:fixed; inset:0;
+    background:rgba(10,6,18,.7);
+    align-items:center; justify-content:center;
+    z-index:50;
+    padding:16px;
+  }
+  .modal-box{
+    background:var(--paper);
+    border-radius:16px;
+    padding:24px;
+    width:100%; max-width:320px;
+    text-align:center;
+  }
+  .modal-box h3{ font-family:'Archivo Black', sans-serif; font-size:16px; margin:0 0 4px; }
+  .modal-box p{ font-size:12px; color:var(--muted); margin:0 0 14px; }
+  .modal-box input{
+    width:100%;
+    padding:12px 14px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    font-size:15px;
+    margin-bottom:10px;
+    text-align:center;
+    letter-spacing:.1em;
+  }
+  .modal-actions{ display:flex; gap:8px; }
+  .modal-actions button{
+    flex:1;
+    padding:11px;
+    border-radius:9px;
+    border:none;
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+  }
+  .modal-actions .cancel{ background:#eee; color:var(--text-dark); }
+  .modal-actions .confirm{ background:var(--purple); color:#fff; }
+
+  /* ---------- Admin panel ---------- */
+  #adminView{ display:none; }
+  .admin-shell{
+    width:100%;
+    max-width:920px;
+    background:var(--paper);
+    border-radius:18px;
+    padding:24px;
+    box-shadow:0 30px 70px -20px rgba(0,0,0,.65);
+  }
+  .admin-head{
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+    margin-bottom:16px;
+  }
+  .admin-head h2{ font-family:'Archivo Black', sans-serif; font-size:20px; margin:0; }
+  .admin-stats{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted); }
+  .admin-stats b{ color:var(--pink-dark); font-size:15px; }
+  .admin-toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;
+  }
+  .admin-toolbar input[type="text"]{
+    flex:1; min-width:180px;
+    padding:10px 12px;
+    border-radius:9px;
+    border:1.5px solid var(--line);
+    font-size:14px;
+  }
+  .admin-btn{
+    padding:10px 16px;
+    border-radius:9px;
+    border:none;
+    background:var(--text-dark);
+    color:#fff;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .admin-btn.ghost{ background:#eee; color:var(--text-dark); }
+  table.records{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+  }
+  table.records th{
+    text-align:left;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    padding:8px 10px;
+    border-bottom:2px solid var(--line);
+  }
+  table.records td{
+    padding:10px 10px;
+    border-bottom:1px solid var(--line);
+    vertical-align:middle;
+  }
+  table.records tr:hover td{ background:#faf6ff; }
+  .wa-link{ color:#0e8b7d; text-decoration:none; font-weight:600; }
+  .wa-link:hover{ text-decoration:underline; }
+  .thumb{
+    width:42px; height:42px;
+    border-radius:8px;
+    object-fit:cover;
+    display:block;
+    cursor:pointer;
+  }
+  .del-btn{
+    border:none; background:#fde0ea; color:var(--pink-dark);
+    padding:6px 10px; border-radius:7px; font-size:12px; cursor:pointer; font-weight:600;
+  }
+  .empty-state{ text-align:center; padding:40px 10px; color:var(--muted); font-size:13px; }
+  .back-link{
+    display:inline-block; margin-bottom:14px; cursor:pointer;
+    color:#cfc4e6; font-family:'IBM Plex Mono', monospace; font-size:12px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== PUBLIC VIEW ===================== -->
+<div id="publicView" class="wrap">
+  <div class="brand">
+    <div class="tag">Fan Club Registration</div>
+    <h1>QILO<br/>CONCERT</h1>
+    <div class="sub">BIG STAGE · Pendaftaran Tiket Peminat</div>
+    <div class="fan-count"><b id="fanCount">0</b> peminat telah mendaftar</div>
+  </div>
+
+  <div class="card" id="formCard">
+    <label>Gambar Muka (untuk pengesahan identiti)</label>
+    <div class="photo-box" id="photoBox">
+      <video id="video" autoplay playsinline muted></video>
+      <img id="preview" style="display:none;" />
+      <svg class="face-guide" id="faceGuide" viewBox="0 0 300 375" preserveAspectRatio="none">
+        <ellipse cx="150" cy="170" rx="78" ry="102" fill="none" stroke="#ff2e88aa" stroke-width="2" stroke-dasharray="6 6"/>
+      </svg>
+      <div class="photo-hint" id="photoHint">Letak muka dalam bulatan</div>
+    </div>
+
+    <div class="fallback-upload" id="fallbackUpload">
+      <label for="fileInput">📷 Muat naik gambar</label>
+      <input type="file" id="fileInput" accept="image/*" capture="user" />
+    </div>
+
+    <div class="photo-actions">
+      <button class="btn-photo primary" id="captureBtn">Tangkap Gambar</button>
+      <button class="btn-photo secondary" id="retakeBtn" style="display:none;">Ambil Semula</button>
+    </div>
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <label>Nama Penuh</label>
+    <input type="text" id="namaInput" placeholder="Contoh: Aina Batrisyia" />
+
+    <label>No. WhatsApp</label>
+    <input type="tel" id="waInput" placeholder="Contoh: 012-345 6789" />
+    <div class="hint">Kami guna nombor ini untuk hantar QR / info tiket.</div>
+
+    <div class="msg" id="msgBox"></div>
+
+    <button class="btn-submit" id="submitBtn" disabled>DAFTAR SEKARANG</button>
+  </div>
+
+  <!-- Success state -->
+  <div class="card success-view" id="successCard">
+    <img id="successPhoto" class="success-photo" />
+    <h2>Pendaftaran Berjaya!</h2>
+    <p class="name" id="successNama">—</p>
+    <div class="ticket-code-box">
+      <div class="lbl">Kod Tiket Anda</div>
+      <div class="code" id="successCode">QILO-000000</div>
+    </div>
+    <button class="btn-secondary" id="resetBtn">Daftar Peminat Lain</button>
+  </div>
+
+  <footer>QILO CONCERT · BIG STAGE — disokong oleh Supabase</footer>
+</div>
+
+<button class="admin-fab" id="adminFab">⚙ Admin</button>
+
+<!-- ===================== ADMIN LOGIN MODAL ===================== -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal-box">
+    <h3>Panel Admin</h3>
+    <p>Masukkan kata laluan admin</p>
+    <input type="password" id="adminPassInput" placeholder="Kata laluan" />
+    <div class="modal-actions">
+      <button class="cancel" id="cancelLogin">Batal</button>
+      <button class="confirm" id="confirmLogin">Masuk</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ADMIN VIEW ===================== -->
+<div id="adminView" class="wrap" style="max-width:920px;">
+  <div class="admin-shell">
+    <div class="back-link" id="backToPublic">← Kembali ke halaman pendaftaran</div>
+    <div class="admin-head">
+      <h2>Rekod Pendaftaran — Qilo Concert</h2>
+      <div class="admin-stats">Jumlah: <b id="adminTotal">0</b> peminat</div>
+    </div>
+    <div class="admin-toolbar">
+      <input type="text" id="searchInput" placeholder="Cari ikut nama atau no. WhatsApp..." />
+      <button class="admin-btn ghost" id="refreshBtn">↻ Muat Semula</button>
+      <button class="admin-btn" id="exportBtn">⬇ Eksport CSV</button>
+    </div>
+    <div id="tableWrap">
+      <table class="records">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Gambar</th>
+            <th>Nama</th>
+            <th>No. WhatsApp</th>
+            <th>Kod Tiket</th>
+            <th>Tarikh Daftar</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display:none;">Tiada rekod pendaftaran lagi.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   KONFIGURASI SUPABASE
+   ========================================================= */
+const SUPABASE_URL = 'https://vdyiamulhgajsurffuxx.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkeWlhbXVsaGdhanN1cmZmdXh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzNTgyMDUsImV4cCI6MjA5OTkzNDIwNX0.gMNez-ygvSYAz-2hHgTDCMiBqlY7T6zv1jab2xdwbxc';
+const TABLE_NAME = 'qilo_tickets';
+const BUCKET_NAME = 'qilo_photos';
+
+// Tukar kata laluan admin ini kepada sesuatu yang lain sebelum guna sebenar.
+// NOTA: ini cuma sekatan di peringkat paparan (UI), BUKAN keselamatan data sebenar.
+const ADMIN_PASSWORD = 'qilo2026';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* =========================================================
+   ELEMEN DOM - PUBLIC VIEW
+   ========================================================= */
+const namaInput = document.getElementById('namaInput');
+const waInput = document.getElementById('waInput');
+const submitBtn = document.getElementById('submitBtn');
+const msgBox = document.getElementById('msgBox');
+const formCard = document.getElementById('formCard');
+const successCard = document.getElementById('successCard');
+const resetBtn = document.getElementById('resetBtn');
+const fanCountEl = document.getElementById('fanCount');
+
+const video = document.getElementById('video');
+const preview = document.getElementById('preview');
+const faceGuide = document.getElementById('faceGuide');
+const photoHint = document.getElementById('photoHint');
+const captureBtn = document.getElementById('captureBtn');
+const retakeBtn = document.getElementById('retakeBtn');
+const canvas = document.getElementById('canvas');
+const fallbackUpload = document.getElementById('fallbackUpload');
+const fileInput = document.getElementById('fileInput');
+
+let mediaStream = null;
+let capturedBlob = null;
+
+async function startCamera(){
+  try{
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 900 } },
+      audio: false
+    });
+    video.srcObject = mediaStream;
+    video.style.display = 'block';
+    preview.style.display = 'none';
+    fallbackUpload.style.display = 'none';
+    captureBtn.style.display = 'block';
+    faceGuide.style.display = 'block';
+    photoHint.style.display = 'block';
+  }catch(err){
+    console.warn('Kamera tidak dapat diakses:', err);
+    enableFallback();
+  }
+}
+
+function enableFallback(){
+  video.style.display = 'none';
+  faceGuide.style.display = 'none';
+  photoHint.textContent = 'Kamera tidak dapat diakses';
+  captureBtn.style.display = 'none';
+  fallbackUpload.style.display = 'block';
+}
+
+function stopCamera(){
+  if(mediaStream){
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+}
+
+captureBtn.addEventListener('click', () => {
+  const w = video.videoWidth || 720;
+  const h = video.videoHeight || 900;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1); // cermin supaya sepadan dengan pratonton
+  ctx.drawImage(video, 0, 0, w, h);
+  canvas.toBlob((blob) => {
+    capturedBlob = blob;
+    preview.src = canvas.toDataURL('image/jpeg', 0.92);
+    preview.style.display = 'block';
+    video.style.display = 'none';
+    faceGuide.style.display = 'none';
+    photoHint.style.display = 'none';
+    captureBtn.style.display = 'none';
+    retakeBtn.style.display = 'block';
+    stopCamera();
+    validateForm();
+  }, 'image/jpeg', 0.92);
+});
+
+retakeBtn.addEventListener('click', () => {
+  capturedBlob = null;
+  preview.style.display = 'none';
+  retakeBtn.style.display = 'none';
+  startCamera();
+  validateForm();
+});
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  capturedBlob = file;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    preview.src = ev.target.result;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+  validateForm();
+});
+
+startCamera();
+
+function validateForm(){
+  const ok = namaInput.value.trim().length > 1 && waInput.value.trim().length > 6 && capturedBlob !== null;
+  submitBtn.disabled = !ok;
+}
+namaInput.addEventListener('input', validateForm);
+waInput.addEventListener('input', validateForm);
+
+function showMsg(text, type='error'){
+  msgBox.textContent = text;
+  msgBox.className = 'msg ' + type;
+}
+function clearMsg(){
+  msgBox.className = 'msg';
+  msgBox.textContent = '';
+}
+
+function generateTicketCode(){
+  return 'QILO-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+async function refreshFanCount(){
+  const { count, error } = await sb
+    .from(TABLE_NAME)
+    .select('*', { count: 'exact', head: true });
+  if(!error && typeof count === 'number'){
+    fanCountEl.textContent = count;
+  }
+}
+refreshFanCount();
+
+submitBtn.addEventListener('click', async () => {
+  clearMsg();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Menghantar...';
+
+  try{
+    const nama = namaInput.value.trim();
+    const noWhatsapp = waInput.value.trim();
+    const kodTiket = generateTicketCode();
+
+    // 1) Muat naik gambar muka ke Storage bucket 'qilo_photos'
+    const fileName = `foto_${Date.now()}_${Math.random().toString(36).slice(2,8)}.jpg`;
+    const { error: uploadError } = await sb
+      .storage
+      .from(BUCKET_NAME)
+      .upload(fileName, capturedBlob, { contentType: 'image/jpeg', upsert: false });
+
+    if(uploadError) throw uploadError;
+
+    const { data: urlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(fileName);
+    const gambarUrl = urlData.publicUrl;
+
+    // 2) Simpan rekod pendaftaran
+    const { data, error } = await sb
+      .from(TABLE_NAME)
+      .insert([{
+        nama,
+        no_whatsapp: noWhatsapp,
+        kod_tiket: kodTiket,
+        gambar_url: gambarUrl,
+        gambar_path: fileName
+      }])
+      .select()
+      .single();
+
+    if(error) throw error;
+
+    document.getElementById('successPhoto').src = data.gambar_url;
+    document.getElementById('successNama').textContent = data.nama;
+    document.getElementById('successCode').textContent = data.kod_tiket;
+    formCard.style.display = 'none';
+    successCard.style.display = 'block';
+    refreshFanCount();
+
+  }catch(err){
+    console.error(err);
+    showMsg('Gagal menghantar pendaftaran: ' + (err.message || 'ralat tidak diketahui'), 'error');
+  }finally{
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'DAFTAR SEKARANG';
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  namaInput.value = '';
+  waInput.value = '';
+  capturedBlob = null;
+  preview.style.display = 'none';
+  retakeBtn.style.display = 'none';
+  submitBtn.disabled = true;
+  clearMsg();
+  successCard.style.display = 'none';
+  formCard.style.display = 'block';
+  startCamera();
+});
+
+/* =========================================================
+   TOGGLE PUBLIC <-> ADMIN + LOGIN MODAL
+   ========================================================= */
+const publicView = document.getElementById('publicView');
+const adminFab = document.getElementById('adminFab');
+const adminView = document.getElementById('adminView');
+const loginModal = document.getElementById('loginModal');
+const adminPassInput = document.getElementById('adminPassInput');
+const cancelLogin = document.getElementById('cancelLogin');
+const confirmLogin = document.getElementById('confirmLogin');
+const backToPublic = document.getElementById('backToPublic');
+
+adminFab.addEventListener('click', () => {
+  adminPassInput.value = '';
+  loginModal.style.display = 'flex';
+  adminPassInput.focus();
+});
+cancelLogin.addEventListener('click', () => { loginModal.style.display = 'none'; });
+loginModal.addEventListener('click', (e) => { if(e.target === loginModal) loginModal.style.display = 'none'; });
+
+function tryLogin(){
+  if(adminPassInput.value === ADMIN_PASSWORD){
+    loginModal.style.display = 'none';
+    publicView.style.display = 'none';
+    adminFab.style.display = 'none';
+    adminView.style.display = 'flex';
+    loadRecords();
+  }else{
+    adminPassInput.style.borderColor = '#ff2e88';
+    adminPassInput.value = '';
+    adminPassInput.placeholder = 'Kata laluan salah, cuba lagi';
+  }
+}
+confirmLogin.addEventListener('click', tryLogin);
+adminPassInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') tryLogin(); });
+
+backToPublic.addEventListener('click', () => {
+  adminView.style.display = 'none';
+  publicView.style.display = 'block';
+  adminFab.style.display = 'block';
+});
+
+/* =========================================================
+   ADMIN PANEL - SENARAI REKOD
+   ========================================================= */
+const recordsBody = document.getElementById('recordsBody');
+const emptyState = document.getElementById('emptyState');
+const adminTotal = document.getElementById('adminTotal');
+const searchInput = document.getElementById('searchInput');
+const refreshBtn = document.getElementById('refreshBtn');
+const exportBtn = document.getElementById('exportBtn');
+
+let allRecords = [];
+
+function formatWhatsappLink(no){
+  let digits = no.replace(/[^0-9]/g, '');
+  if(digits.startsWith('0')) digits = '60' + digits.slice(1);
+  else if(!digits.startsWith('60')) digits = '60' + digits;
+  return 'https://wa.me/' + digits;
+}
+
+async function loadRecords(){
+  recordsBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#7a7188;">Memuatkan...</td></tr>';
+  const { data, error } = await sb
+    .from(TABLE_NAME)
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if(error){
+    recordsBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#c31968;">Gagal memuatkan rekod: ${error.message}</td></tr>`;
+    return;
+  }
+
+  allRecords = data || [];
+  adminTotal.textContent = allRecords.length;
+  renderRecords(allRecords);
+}
+
+function renderRecords(list){
+  if(list.length === 0){
+    recordsBody.innerHTML = '';
+    emptyState.style.display = 'block';
+    return;
+  }
+  emptyState.style.display = 'none';
+
+  recordsBody.innerHTML = list.map((row, i) => `
+    <tr data-id="${row.id}">
+      <td>${i + 1}</td>
+      <td>${row.gambar_url ? `<img class="thumb" src="${row.gambar_url}" onclick="window.open('${row.gambar_url}','_blank')" />` : '—'}</td>
+      <td>${escapeHtml(row.nama)}</td>
+      <td><a class="wa-link" href="${formatWhatsappLink(row.no_whatsapp)}" target="_blank" rel="noopener">${escapeHtml(row.no_whatsapp)}</a></td>
+      <td>${escapeHtml(row.kod_tiket)}</td>
+      <td>${new Date(row.created_at).toLocaleString('ms-MY')}</td>
+      <td><button class="del-btn" data-id="${row.id}">Padam</button></td>
+    </tr>
+  `).join('');
+
+  recordsBody.querySelectorAll('.del-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if(!confirm('Padam rekod ini?')) return;
+      const id = btn.getAttribute('data-id');
+      const { error } = await sb.from(TABLE_NAME).delete().eq('id', id);
+      if(error){
+        alert('Gagal padam: ' + error.message);
+        return;
+      }
+      loadRecords();
+    });
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if(!q){ renderRecords(allRecords); return; }
+  const filtered = allRecords.filter(r =>
+    r.nama.toLowerCase().includes(q) || r.no_whatsapp.toLowerCase().includes(q)
+  );
+  renderRecords(filtered);
+});
+
+refreshBtn.addEventListener('click', loadRecords);
+
+exportBtn.addEventListener('click', () => {
+  if(allRecords.length === 0){ alert('Tiada rekod untuk dieksport.'); return; }
+  const header = ['Nama', 'No WhatsApp', 'Kod Tiket', 'Tarikh Daftar', 'URL Gambar'];
+  const rows = allRecords.map(r => [
+    r.nama,
+    r.no_whatsapp,
+    r.kod_tiket,
+    new Date(r.created_at).toLocaleString('ms-MY'),
+    r.gambar_url || ''
+  ]);
+  const csv = [header, ...rows]
+    .map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'qilo_tickets_' + Date.now() + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
