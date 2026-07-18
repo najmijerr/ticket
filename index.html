@@ -412,6 +412,62 @@
     display:inline-block; margin-bottom:14px; cursor:pointer;
     color:#cfc4e6; font-family:'IBM Plex Mono', monospace; font-size:12px;
   }
+
+  /* ---------- Admin panel: mobile layout ---------- */
+  @media (max-width: 680px){
+    body{ padding:24px 10px 90px; }
+    .admin-shell{ padding:16px 14px; border-radius:14px; }
+    .admin-head{ flex-direction:column; align-items:flex-start; gap:4px; margin-bottom:14px; }
+    .admin-head h2{ font-size:17px; }
+    .admin-toolbar{ flex-direction:column; }
+    .admin-toolbar input[type="text"], .admin-btn{ width:100%; }
+
+    table.records thead{ display:none; }
+    table.records, table.records tbody{ display:block; width:100%; }
+
+    table.records tr{
+      position:relative;
+      display:grid;
+      grid-template-columns:56px 1fr auto;
+      grid-template-areas:
+        "photo nama nama"
+        "photo wa   wa"
+        "kod   kod  aksi"
+        "tarikh tarikh tarikh";
+      column-gap:12px;
+      row-gap:4px;
+      align-items:center;
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:12px 14px;
+      margin-bottom:12px;
+      background:#fff;
+    }
+    table.records td{ padding:2px 0; border-bottom:none; }
+
+    td[data-col="bil"]{
+      position:absolute;
+      top:10px; right:14px;
+      font-family:'IBM Plex Mono', monospace;
+      font-size:10px;
+      color:var(--muted);
+    }
+    td[data-col="gambar"]{ grid-area:photo; }
+    td[data-col="nama"]{ grid-area:nama; font-weight:700; font-size:14.5px; }
+    td[data-col="whatsapp"]{ grid-area:wa; font-size:13px; }
+    td[data-col="kod"]{
+      grid-area:kod;
+      font-family:'IBM Plex Mono', monospace;
+      font-weight:600;
+      color:var(--pink-dark);
+      font-size:12.5px;
+    }
+    td[data-col="tarikh"]{ grid-area:tarikh; font-size:11px; color:var(--muted); margin-top:4px; }
+    td[data-col="aksi"]{ grid-area:aksi; text-align:right; }
+
+    .thumb{ width:52px; height:52px; }
+    .del-btn{ padding:7px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -801,14 +857,14 @@ function formatWhatsappLink(no){
 }
 
 async function loadRecords(){
-  recordsBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#7a7188;">Memuatkan...</td></tr>';
+  showTableMessage('Memuatkan rekod...', false);
   const { data, error } = await sb
     .from(TABLE_NAME)
     .select('*')
     .order('created_at', { ascending: false });
 
   if(error){
-    recordsBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#c31968;">Gagal memuatkan rekod: ${error.message}</td></tr>`;
+    showTableMessage('Gagal memuatkan rekod: ' + error.message, true);
     return;
   }
 
@@ -817,9 +873,18 @@ async function loadRecords(){
   renderRecords(allRecords);
 }
 
+function showTableMessage(text, isError){
+  recordsBody.innerHTML = '';
+  emptyState.textContent = text;
+  emptyState.style.color = isError ? 'var(--pink-dark)' : 'var(--muted)';
+  emptyState.style.display = 'block';
+}
+
 function renderRecords(list){
   if(list.length === 0){
     recordsBody.innerHTML = '';
+    emptyState.textContent = 'Tiada rekod pendaftaran lagi.';
+    emptyState.style.color = 'var(--muted)';
     emptyState.style.display = 'block';
     return;
   }
@@ -827,13 +892,13 @@ function renderRecords(list){
 
   recordsBody.innerHTML = list.map((row, i) => `
     <tr data-id="${row.id}">
-      <td>${i + 1}</td>
-      <td>${row.gambar_url ? `<img class="thumb" src="${row.gambar_url}" onclick="window.open('${row.gambar_url}','_blank')" />` : '—'}</td>
-      <td>${escapeHtml(row.nama)}</td>
-      <td><a class="wa-link" href="${formatWhatsappLink(row.no_whatsapp)}" target="_blank" rel="noopener">${escapeHtml(row.no_whatsapp)}</a></td>
-      <td>${escapeHtml(row.kod_tiket)}</td>
-      <td>${new Date(row.created_at).toLocaleString('ms-MY')}</td>
-      <td><button class="del-btn" data-id="${row.id}">Padam</button></td>
+      <td data-col="bil">${i + 1}</td>
+      <td data-col="gambar">${row.gambar_url ? `<img class="thumb" src="${row.gambar_url}" onclick="window.open('${row.gambar_url}','_blank')" />` : '—'}</td>
+      <td data-col="nama">${escapeHtml(row.nama)}</td>
+      <td data-col="whatsapp"><a class="wa-link" href="${formatWhatsappLink(row.no_whatsapp)}" target="_blank" rel="noopener">${escapeHtml(row.no_whatsapp)}</a></td>
+      <td data-col="kod">${escapeHtml(row.kod_tiket)}</td>
+      <td data-col="tarikh">${new Date(row.created_at).toLocaleString('ms-MY')}</td>
+      <td data-col="aksi"><button class="del-btn" data-id="${row.id}">Padam</button></td>
     </tr>
   `).join('');
 
